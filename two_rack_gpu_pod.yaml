@@ -1,0 +1,79 @@
+# Example: a small GPU pod across two racks with a leaf/spine network.
+site: "Example DC, Hall A"
+
+rack_defaults:
+  height_u: 42
+  power_budget_kw: 40      # per rack, from the facility
+  power_derate: 0.8        # plan to 80% of budget
+
+# Equipment catalog: part number, size, power, and ports by type.
+catalog:
+  GPU-SRV-8:
+    description: "8-GPU server"
+    height_u: 4
+    power_w: 6500
+    ports: {data: 8, mgmt: 1}
+  CPU-SRV-1U:
+    description: "1U storage/control server"
+    height_u: 1
+    power_w: 600
+    ports: {data: 2, mgmt: 1}
+  LEAF-64:
+    description: "Leaf switch, 64 ports"
+    height_u: 2
+    power_w: 1200
+    ports: {downlink: 48, uplink: 16, mgmt: 1}
+  SPINE-64:
+    description: "Spine switch, 64 ports"
+    height_u: 2
+    power_w: 1400
+    ports: {downlink: 64, mgmt: 1}
+  MGMT-48:
+    description: "Management switch, 48 x 1G"
+    height_u: 1
+    power_w: 150
+    ports: {access: 48}
+  PATCH-24:
+    description: "Fiber patch panel, 24 ports"
+    height_u: 1
+    power_w: 0
+    ports: {}
+
+racks:
+  - name: R01
+    position: [0, 0]          # row, column on the floor (for cable length)
+    devices:                  # listed bottom to top; position in U is assigned automatically
+      - {name: R01-GPU1, part: GPU-SRV-8}
+      - {name: R01-GPU2, part: GPU-SRV-8}
+      - {name: R01-GPU3, part: GPU-SRV-8}
+      - {name: R01-GPU4, part: GPU-SRV-8}
+      - {name: R01-STOR1, part: CPU-SRV-1U}
+      - {name: R01-STOR2, part: CPU-SRV-1U}
+      - {name: R01-LEAF1, part: LEAF-64}
+      - {name: R01-MGMT1, part: MGMT-48}
+      - {name: R01-PP1, part: PATCH-24}
+  - name: R02
+    position: [0, 1]
+    devices:
+      - {name: R02-GPU1, part: GPU-SRV-8}
+      - {name: R02-GPU2, part: GPU-SRV-8}
+      - {name: R02-GPU3, part: GPU-SRV-8}
+      - {name: R02-GPU4, part: GPU-SRV-8}
+      - {name: R02-LEAF1, part: LEAF-64}
+      - {name: R02-SPINE1, part: SPINE-64}
+      - {name: R02-MGMT1, part: MGMT-48}
+      - {name: R02-PP1, part: PATCH-24}
+
+# Connection rules. Each server data port goes to the leaf in its own rack;
+# each leaf spreads its uplinks across the spines; every device with a mgmt
+# port goes to the management switch in its rack.
+network:
+  server_to_leaf: {from_port: data, to_port: downlink}
+  leaf_to_spine: {from_port: uplink, to_port: downlink}
+  mgmt: {from_port: mgmt, to_port: access}
+
+cabling:
+  rack_pitch_m: 0.6           # distance between neighbouring racks
+  in_rack_m: 2                # typical in-rack run
+  slack_m: 1                  # added to every cable
+  standard_lengths_m: [1, 2, 3, 5, 7, 10, 15, 20, 30]
